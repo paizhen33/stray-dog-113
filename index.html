@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臺灣遊蕩犬分析</title>
+    <!-- 引入 Leaflet 地圖 CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; line-height: 1.6; color: #333; max-width: 1000px; margin: 0 auto; padding: 20px; background-color: #f4f4f4; }
+        header { text-align: center; background: #2c3e50; color: white; padding: 20px; border-radius: 8px; }
+        .author { font-style: italic; color: #ecf0f1; }
+        section { background: white; padding: 20px; margin-top: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h2 { color: #2980b9; border-left: 5px solid #2980b9; padding-left: 10px; }
+        #map { height: 500px; width: 100%; border-radius: 8px; }
+        .analysis-box { background: #e8f4f8; padding: 15px; border-left: 5px solid #3498db; margin-top: 10px; font-size: 0.95em; }
+        canvas { max-width: 100%; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>臺灣遊蕩犬分析</h1>
+    <p class="author">作者：呂姵蓁</p>
+</header>
+
+<section id="preface">
+    <h2>前言</h2>
+    <p>
+        本網頁旨在透過數據視覺化，探討 113 年臺灣遊蕩犬的空間分布與社會影響。理解遊蕩犬數量不僅是動物福利問題，更涉及公共安全與生態平衡 [3]。透過掌握數據，能協助推動「遊蕩犬管理精進措施計畫」，精準識別「特定生態熱區」以投入絕育與管制資源 [4, 5]。本資訊主要參考「農業部動物保護資訊網」發布之「113年各縣市遊蕩犬估計數調查結果」與相關行政統計資料，希冀能提升社會對動保政策的理性對話與關注 [1, 2, 6]。
+    </p>
+</section>
+
+<section id="interactive-map">
+    <h2>互動式地圖：各縣市遊蕩犬分布</h2>
+    <div id="map"></div>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong><br>
+        113 年度調查強化了對「特定生態熱區」的監測 [5]。數據顯示資源配置正轉向精準管理，特別是針對受威脅物種棲地的犬隻族群變動進行長期追蹤，以達科學化減量之目標 [4, 5]。
+    </div>
+</section>
+
+<section id="bar-chart">
+    <h2>互動式橫條圖：每百人遊蕩犬比例</h2>
+    <canvas id="dogChart"></canvas>
+    <div class="analysis-box">
+        <strong>關鍵數字分析：</strong><br>
+        結合各縣市動保人力配置發現 [7]，每百人遊蕩犬數較高的縣市，其行政壓力相對沉重。這反映出除了族群控制外，強化基層動保人力與落實飼主責任教育是未來政策落地的關鍵 [7, 8]。
+    </div>
+</section>
+
+<!-- Leaflet JavaScript -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // --- 範例數據 (請於取得 113 年真實數據後替換) ---
+    const countyData = [
+        { name: "新北市", lat: 25.012, lng: 121.465, count: 12000, per100: 0.3 },
+        { name: "台中市", lat: 24.147, lng: 120.673, count: 18000, per100: 0.6 },
+        { name: "台南市", lat: 22.999, lng: 120.226, count: 21000, per100: 1.1 },
+        { name: "高雄市", lat: 22.627, lng: 120.301, count: 19000, per100: 0.7 },
+        { name: "宜蘭縣", lat: 24.757, lng: 121.753, count: 5000, per100: 1.2 }
+    ];
+
+    // --- 地圖初始化 ---
+    const map = L.map('map').setView([23.6, 121.0], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    function getColor(d) {
+        return d > 20000 ? '#bd0026' :
+               d > 15000 ? '#f03b20' :
+               d > 10000 ? '#fd8d3c' : '#feb24c';
+    }
+
+    countyData.forEach(county => {
+        L.circleMarker([county.lat, county.lng], {
+            radius: 12,
+            fillColor: getColor(county.count),
+            color: "#000",
+            weight: 1,
+            fillOpacity: 0.8
+        }).addTo(map)
+        .bindPopup(`<b>${county.name}</b><br>113年估計數：${county.count} 隻`);
+    });
+
+    // --- 橫條圖初始化 ---
+    // 依每百人數量由高至低排序
+    const sortedData = [...countyData].sort((a, b) => b.per100 - a.per100);
+
+    const ctx = document.getElementById('dogChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sortedData.map(d => d.name),
+            datasets: [{
+                label: '每百人遊蕩犬數',
+                data: sortedData.map(d => d.per100),
+                backgroundColor: sortedData.map(d => getColor(d.count)), // 根據數量變色
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let d = sortedData[context.dataIndex];
+                            return `${d.name}: ${d.per100} 隻 (總估計數: ${d.count})`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
